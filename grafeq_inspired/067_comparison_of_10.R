@@ -4,8 +4,8 @@ library(svglite)
 
 # 1. SET UP THE GRID
 # Define the range and resolution for the plot
-x_vals <- seq(-20, 20, by = 0.1)
-y_vals <- seq(-20, 20, by = 0.1)
+x_vals <- seq(-200, 200, by = 0.1)
+y_vals <- seq(-200, 200, by = 0.1)
 grid <- expand.grid(x = x_vals, y = y_vals)
 
 # 2. DEFINE THE INEQUALITY FUNCTION
