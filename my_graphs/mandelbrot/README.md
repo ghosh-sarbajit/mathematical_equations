@@ -10,13 +10,14 @@ stays bounded.
 
 - **Grid:** 1500 × 1400 points covering $-2.2 \le \operatorname{Re} c \le 1.0$ and $-1.2 \le \operatorname{Im} c \le 1.2$.
 - **Frames:** one per iteration, $k = 1, \dots, 20$, each shown for 1 s.
-- **Colour:** each point is coloured by $e^{-|z_k|}$. Points whose orbit escapes to infinity go to 0 quickly, and points in the set stay away from 0. So with every frame the set's outline gets sharper.
+- **Colour:** each point is coloured by $e^{-|z_k|}$; the colour bar on the right is the key (green = 0, dark red = 1). Points whose orbit escapes to infinity go to 0 quickly, and points in the set stay away from 0. So with every frame the set's outline gets sharper. Orbits that escape so far that $|z_k|$ overflows are coloured 0.
+- **Labels:** complex axes (Re c, Im c), and under the plot the iteration and the current $k$.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `mandelbrot.R` | R script; writes the GIF with `caTools::write.gif` |
+| `mandelbrot.R` | R script; writes the GIF with `caTools::write.gif` (axes and text are drawn with R graphics and pasted in) |
 | `Mandelbrot.gif` | The animation (20 frames) |
 
 ## Run
@@ -24,5 +25,5 @@ stays bounded.
 From this folder:
 
 ```bash
-Rscript mandelbrot.R      # needs caTools
+Rscript mandelbrot.R      # needs caTools and png
 ```
