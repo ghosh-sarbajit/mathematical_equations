@@ -9,8 +9,7 @@
 # the double poles r^n p run down the trunk line.
 #
 # Like Mandelbrot.gif, each frame multiplies in one more factor
-# n = 0, 1, ..., N. 40 growth frames x 2 s, then the finished tree for
-# 10 s = 90 s per loop.
+# n = 0, 1, ..., N, 1 s per N value: 41 frames = 41 s per loop.
 #
 # write.gif takes an array of palette indices (0..255) and one palette, so:
 #   * indices 0..239: the plot, 30 hues x 8 brightness levels;
@@ -34,8 +33,8 @@ XLIM <- c(-2.5, 2.5)
 YLIM <- c(-5.4, 0.85)
 
 # --- Animation settings (write.gif uses one delay, in 1/100 s) ---
-DELAY_CS <- 200         # 2 s per frame
-HOLD_FRAMES <- 5        # finished tree repeated 5 times = 10 s
+DELAY_CS <- 100         # 1 s per frame
+HOLD_FRAMES <- 1        # how many frames the finished tree is shown
 
 # --- Canvas layout (pixels) ---
 CW <- 650
@@ -164,7 +163,7 @@ for (k in 0:N) {
   frames[, , k + 1] <- canvas
   cat(sprintf("frame %d/%d\n", k + 1, N + 1))
 }
-for (j in 1:(HOLD_FRAMES - 1)) frames[, , N + 1 + j] <- frames[, , N + 1]
+for (j in seq_len(HOLD_FRAMES - 1)) frames[, , N + 1 + j] <- frames[, , N + 1]
 
 write.gif(frames, "complex_tree_R.gif", col = PALETTE, scale = "never",
           delay = DELAY_CS)

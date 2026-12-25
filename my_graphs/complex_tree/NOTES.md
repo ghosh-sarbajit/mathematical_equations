@@ -57,5 +57,11 @@ What each parameter does:
 - R with `magick`: some blotchy colour patches. Replaced by
   `caTools::write.gif`, as in `mandelbrot.R`, with a fixed palette of
   30 hues × 8 brightness levels plus random dithering.
-- `write.gif` has one delay for all frames, so the 10 s hold at the end is
-  the last frame repeated 5 times (45 frames × 2 s = 90 s).
+- `write.gif` has one delay for all frames. A longer hold on the finished
+  tree is made by repeating the last frame (`HOLD_FRAMES` in the script).
+
+## Timing
+
+- First version: 90 s per loop (2 s per N plus a 10 s hold, the carol 3
+  times in the MP4). Too long for a short song.
+- Now: 1 s per N value, N = 0..40, so 41 s; the carol plays once.

@@ -12,9 +12,13 @@ bright/dark bands show log|f(z)|.
 Like Mandelbrot.gif (one frame per iteration), each frame multiplies in
 the next factor n = 0, 1, ..., N, so the tree grows from its base up to
 the tip. Writes complex_tree.gif (animation) and complex_tree.png.
+With --frames-dir DIR it instead saves full-color frames as DIR/frame_NNN.png
+(used by make_video.py for the MP4) and skips the GIF.
 """
 
+import argparse
 import io
+import os
 
 import matplotlib
 
@@ -38,9 +42,9 @@ a = 1.6 - 3.6j        # lower-right corner of the tree (Re = half-width)
 p = 0.0 - 3.9j        # double poles on the trunk line, just below the base
 
 # --- Animation settings ---
-# 40 growth frames x 2 s + 10 s hold on the finished tree = 90 s per loop
-FRAME_MS = 2000       # milliseconds per growth frame
-HOLD_MS = 10000       # how long the finished tree stays on screen
+# 1 s per N value: N = 0..40 is 41 frames = 41 s per loop
+FRAME_MS = 1000       # milliseconds per growth frame
+HOLD_MS = 1000        # how long the finished tree (N = 40) stays on screen
 
 
 def colorize(phase, log_abs):
@@ -120,6 +124,11 @@ def render(rgb, title, n, rn):
     return Image.open(buf).convert("RGB")
 
 
+parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+parser.add_argument("--frames-dir", help="save full-color PNG frames here "
+                    "instead of writing the GIF")
+args = parser.parse_args()
+
 # Accumulate phase and log-modulus separately to avoid float overflow
 phase = np.zeros_like(X)
 log_abs = np.zeros_like(X)
@@ -142,6 +151,13 @@ for k in range(N + 1):
                          "Merry Christmas" if last else " ", k, rk))
     durations.append(HOLD_MS if last else FRAME_MS)
     print(f"frame {k + 1}/{N + 1}")
+
+if args.frames_dir:
+    os.makedirs(args.frames_dir, exist_ok=True)
+    for i, f in enumerate(frames):
+        f.save(os.path.join(args.frames_dir, f"frame_{i:03d}.png"))
+    print(f"wrote {len(frames)} frames to {args.frames_dir}")
+    raise SystemExit
 
 frames[-1].save("complex_tree.png")
 
