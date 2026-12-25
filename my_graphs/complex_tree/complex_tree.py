@@ -1,10 +1,17 @@
-"""Animated domain-coloring "Christmas tree".
+"""Animated complex-plane Christmas tree (domain coloring of one function).
 
-f(z) = prod_{n=0}^{N-1} (z - r^n a)(z + r^n conj(a)) / (z - r^n p)^2
+    f_N(z) = prod_{n=0}^{N} (z - r^n a)(z + r^n conj(a)) / (z - r^n p)^2
 
-Like Mandelbrot.gif (one frame per iteration), each frame here adds one more
-factor of the product, so the tree grows branch by branch from the top down.
-Writes complex_tree.gif (animation) and complex_tree.png (final frame).
+The zeros r^n a and -r^n conj(a) lie on two rays from the origin that are
+mirror images across the imaginary axis. With a in the lower half-plane
+they form a "Lambda" whose tip, at z = 0, is the top of the tree, and whose
+outermost zeros (n = 0) are its lower corners. The double poles r^n p lie
+on the imaginary axis (the trunk line). Hue shows arg f(z) and the
+bright/dark bands show log|f(z)|.
+
+Like Mandelbrot.gif (one frame per iteration), each frame multiplies in
+the next factor n = 0, 1, ..., N, so the tree grows from its base up to
+the tip. Writes complex_tree.gif (animation) and complex_tree.png.
 """
 
 import io
@@ -17,25 +24,23 @@ import numpy as np
 from matplotlib.colors import hsv_to_rgb
 from PIL import Image
 
-# --- Grid ---
+# --- Grid (the tree spans y = Im(a) .. 0; the space below holds the text) ---
 W, H = 640, 800
 x = np.linspace(-2.5, 2.5, W)
-y = np.linspace(-1.5, 4.5, H)
+y = np.linspace(-5.4, 0.85, H)
 X, Y = np.meshgrid(x, y[::-1])
 Z = X + 1j * Y
 
 # --- Tunable parameters ---
-N = 80                # number of factor pairs (= number of growth steps)
-r = 0.88
-a = 0.85 + 0.35j      # zero offset (controls branch spread/tilt)
-p = 0.0 + 0.18j       # pole along the central spine
+N = 40
+r = 0.93              # how fast the factors shrink toward the tip at z = 0
+a = 1.6 - 3.6j        # lower-right corner of the tree (Re = half-width)
+p = 0.0 - 3.9j        # double poles on the trunk line, just below the base
 
 # --- Animation settings ---
-FRAME_MS = 90         # milliseconds per growth frame
-HOLD_MS = 3000        # how long the finished tree stays on screen
-STEP = 1              # add this many factors per frame
-GROW_FRAMES = 40      # after ~40 steps r^k < 0.01 and frames stop changing,
-                      # so only draw k <= GROW_FRAMES (plus the final k = N)
+# 40 growth frames x 2 s + 10 s hold on the finished tree = 90 s per loop
+FRAME_MS = 2000       # milliseconds per growth frame
+HOLD_MS = 10000       # how long the finished tree stays on screen
 
 
 def colorize(phase, log_abs):
@@ -47,16 +52,69 @@ def colorize(phase, log_abs):
     return hsv_to_rgb(np.stack([hue, saturation, value], axis=-1))
 
 
-def render(rgb, title):
-    fig, ax = plt.subplots(figsize=(6, 7.5), dpi=100)
+def cfmt(z):
+    """Format a complex number as e.g. 1.60 - 3.60i."""
+    sign = "-" if z.imag < 0 else "+"
+    if abs(z.real) < 5e-3:
+        return f"{'-' if z.imag < 0 else ''}{abs(z.imag):.2f}i"
+    return f"{z.real:.2f} {sign} {abs(z.imag):.2f}i"
+
+
+EQUATION = (r"$f_N(z)=\prod_{n=0}^{N}\,"
+            r"\frac{(z-r^n a)\,(z+r^n\overline{a})}{(z-r^n p)^2}$")
+FIXED = f"a = {cfmt(a)}     p = {cfmt(p)}     r = {r}"
+TEXT = "#f5ecd7"
+DIM = "#a8a294"
+
+# Fixed layout (no bbox "tight"), so every frame has the same size
+# inches: image size, margins for the axis labels, panel under it
+IMG_W = 5.4
+IMG_H = IMG_W * (y.max() - y.min()) / (x.max() - x.min())
+LEFT, RIGHT, TOP, AXIS_LABELS, PANEL_H = 0.8, 0.3, 0.2, 0.6, 2.1
+FIG_W = LEFT + IMG_W + RIGHT
+FIG_H = TOP + IMG_H + AXIS_LABELS + PANEL_H
+
+
+def render(rgb, title, n, rn):
+    fig = plt.figure(figsize=(FIG_W, FIG_H), dpi=100)
     fig.patch.set_facecolor("#0b0d0c")
-    ax.imshow(rgb, extent=[x.min(), x.max(), y.min(), y.max()])
-    ax.axis("off")
-    ax.text(0.0, -1.15, title, color="#f5ecd7", fontsize=22,
+
+    ax = fig.add_axes([LEFT / FIG_W, (PANEL_H + AXIS_LABELS) / FIG_H,
+                       IMG_W / FIG_W, IMG_H / FIG_H])
+    ax.imshow(rgb, extent=[x.min(), x.max(), y.min(), y.max()],
+              aspect="auto")
+    # complex-plane axes: Re z along the bottom, Im z along the left
+    ax.set_xticks(np.arange(-2, 2.01, 1))
+    yt = np.arange(-5, 0.01, 1)
+    ax.set_yticks(yt, [f"{v:.0f}i" if v else "0" for v in yt])
+    ax.set_xlabel("Re z", color=TEXT, fontsize=11, labelpad=4)
+    ax.set_ylabel("Im z", color=TEXT, fontsize=11, labelpad=4)
+    ax.tick_params(colors=DIM, labelsize=9)
+    for side in ax.spines.values():
+        side.set_color(DIM)
+    ax.text(0.0, -4.95, title, color=TEXT, fontsize=22,
             ha="center", va="center", family="serif")
+
+    # Panel under the image: equation, fixed parameters, current step
+    pan = fig.add_axes([0, 0, 1, PANEL_H / FIG_H])
+    pan.axis("off")
+    pan.set_xlim(0, 1)
+    pan.set_ylim(0, 1)
+    pan.text(0.5, 0.76, EQUATION, color=TEXT, fontsize=17,
+             ha="center", va="center")
+    pan.text(0.5, 0.47, FIXED, color=DIM, fontsize=11,
+             ha="center", va="center", family="monospace")
+    pan.text(0.5, 0.28, f"N = {n:2d} of {N}      r^N = {rn:.3f}",
+             color=TEXT, fontsize=11, ha="center", va="center",
+             family="monospace")
+    pan.text(0.5, 0.11,
+             f"newest zeros: {cfmt(rn * a)}, {cfmt(-rn * np.conj(a))}"
+             f"    double pole: {cfmt(rn * p)}",
+             color=DIM, fontsize=9, ha="center", va="center",
+             family="monospace")
+
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", facecolor=fig.get_facecolor(),
-                bbox_inches="tight")
+    fig.savefig(buf, format="png", facecolor=fig.get_facecolor())
     plt.close(fig)
     buf.seek(0)
     return Image.open(buf).convert("RGB")
@@ -68,26 +126,27 @@ log_abs = np.zeros_like(X)
 
 frames, durations = [], []
 rn = 1.0
-for k in range(1, N + 1):
+for k in range(N + 1):
+    rk = rn                                   # r^k for this factor
     num1 = Z - rn * a
     num2 = Z + rn * np.conj(a)
     den = Z - rn * p
+    rn *= r
     phase += np.angle(num1) + np.angle(num2) - 2.0 * np.angle(den)
     log_abs += (np.log(np.abs(num1) + 1e-12)
                 + np.log(np.abs(num2) + 1e-12)
                 - 2.0 * np.log(np.abs(den) + 1e-12))
-    rn *= r
 
-    if (k <= GROW_FRAMES and k % STEP == 0) or k == N:
-        title = "Merry Christmas" if k == N else " "
-        frames.append(render(colorize(phase, log_abs), title))
-        durations.append(HOLD_MS if k == N else FRAME_MS)
-        print(f"frame {len(frames)} (k = {k}/{N})")
+    last = k == N
+    frames.append(render(colorize(phase, log_abs),
+                         "Merry Christmas" if last else " ", k, rk))
+    durations.append(HOLD_MS if last else FRAME_MS)
+    print(f"frame {k + 1}/{N + 1}")
 
 frames[-1].save("complex_tree.png")
 
-# Each frame gets its own 256-color palette (a shared one causes banding)
-# (Pillow only dithers when given a palette, so build it first.)
+# Each frame gets its own 256-color palette, dithered (a shared one bands).
+# Pillow only dithers when given a palette, so build it first.
 gif_frames = [
     f.quantize(palette=f.quantize(colors=256, method=Image.Quantize.MEDIANCUT),
                dither=Image.Dither.FLOYDSTEINBERG)
