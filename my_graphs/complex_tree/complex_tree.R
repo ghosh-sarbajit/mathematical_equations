@@ -40,6 +40,17 @@ HOLD_FRAMES <- 1        # how many frames the finished tree is shown
 CW <- 650
 CH <- 965
 PANEL_FRAC <- 2.2 / (7.45 + 2.2)   # bottom share of the canvas for the panel
+PANEL_PX <- CH * PANEL_FRAC
+
+# Hue key (a color wheel) in the panel's left corner, in canvas pixels
+WHEEL_CX <- 75
+WHEEL_CY <- round(CH - PANEL_PX + 75)
+WHEEL_R_OUT <- 50
+WHEEL_R_IN <- 25
+
+# panel coordinates (0..1 across, 0..1 up) of a canvas pixel
+px_x <- function(px) px / CW
+px_y <- function(py) (CH - py) / PANEL_PX
 
 # --- Palette ---
 N_HUE <- 30
@@ -92,16 +103,29 @@ draw_overlay <- function(file, n, rn, last) {
 
   par(mar = c(0, 0, 0, 0))
   plot(NA, xlim = c(0, 1), ylim = c(0, 1), axes = FALSE, xlab = "",
-       ylab = "")
-  text(0.5, 0.76, col = "white", cex = 1.6,
+       ylab = "", xaxs = "i", yaxs = "i")   # no padding: 0..1 = panel edges
+  # labels around the hue wheel (the wheel itself is drawn in color later)
+  lab <- function(dx, dy, s, adj) {
+    text(px_x(WHEEL_CX + dx), px_y(WHEEL_CY - dy), s, col = DIM,
+         cex = 0.75, adj = adj)
+  }
+  lab(WHEEL_R_OUT + 5, 0, "0", c(0, 0.5))
+  lab(0, WHEEL_R_OUT + 4, expression(pi / 2), c(0.5, 0))
+  lab(-WHEEL_R_OUT - 5, 0, expression(pi), c(1, 0.5))
+  lab(0, -WHEEL_R_OUT - 4, expression(3 * pi / 2), c(0.5, 1))
+  lab(0, 0, expression(theta), c(0.5, 0.5))
+  text(px_x(WHEEL_CX), px_y(WHEEL_CY + WHEEL_R_OUT + 32), col = DIM,
+       cex = 0.75, expression(paste("hue = ", theta, " = arg f(z)")))
+
+  text(0.58, 0.76, col = "white", cex = 1.6,
        expression(f[N](z) == prod(
          frac((z - r^n * a) * (z + r^n * bar(a)), (z - r^n * p)^2),
          n == 0, N)))
-  text(0.5, 0.47, col = DIM, cex = 1.0, family = "mono", font = 2,
+  text(0.58, 0.47, col = DIM, cex = 1.0, family = "mono", font = 2,
        sprintf("a = %s     p = %s     r = %s", cfmt(a), cfmt(p), r))
-  text(0.5, 0.28, col = "white", cex = 1.0, family = "mono", font = 2,
+  text(0.58, 0.28, col = "white", cex = 1.0, family = "mono", font = 2,
        sprintf("N = %2d of %d      r^N = %.3f", n, N, rn))
-  text(0.5, 0.11, col = DIM, cex = 0.8, family = "mono", font = 2,
+  text(0.58, 0.11, col = DIM, cex = 0.8, family = "mono", font = 2,
        sprintf("newest zeros: %s, %s    double pole: %s",
                cfmt(rn * a), cfmt(-rn * Conj(a)), cfmt(rn * p)))
   dev.off()
@@ -136,6 +160,15 @@ color_index <- function(phase, log_abs) {
   h * N_VAL + v
 }
 
+# hue wheel pixels: same hue bins as the plot, at full brightness
+wg <- expand.grid(row = seq_len(CH), col = seq_len(CW))
+wd <- with(wg, sqrt((col - WHEEL_CX)^2 + (row - WHEEL_CY)^2))
+on_ring <- wd >= WHEEL_R_IN & wd <= WHEEL_R_OUT
+wheel_px <- as.matrix(wg[on_ring, c("row", "col")])
+wheel_theta <- with(wg[on_ring, ], atan2(WHEEL_CY - row, col - WHEEL_CX))
+wheel_idx <- (floor(((wheel_theta / (2 * pi)) %% 1) * N_HUE) %% N_HUE) *
+  N_VAL + (N_VAL - 1)
+
 n_frames <- N + HOLD_FRAMES
 frames <- array(BG_IDX, c(CH, CW, n_frames))
 
@@ -152,6 +185,7 @@ for (k in 0:N) {
 
   canvas <- matrix(BG_IDX, CH, CW)
   canvas[rows, cols] <- color_index(phase, log_abs)
+  canvas[wheel_px] <- wheel_idx
 
   ov_file <- file.path(tmp, sprintf("overlay_%03d.png", k))
   draw_overlay(ov_file, k, rn, last = (k == N))

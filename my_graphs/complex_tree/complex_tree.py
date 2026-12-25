@@ -79,6 +79,23 @@ FIG_W = LEFT + IMG_W + RIGHT
 FIG_H = TOP + IMG_H + AXIS_LABELS + PANEL_H
 
 
+def color_wheel(size=241):
+    """Key for the hue: angle theta = arg f(z) -> color, as in colorize()."""
+    u = np.linspace(-1, 1, size)
+    U, V = np.meshgrid(u, u[::-1])
+    theta = np.arctan2(V, U)
+    rad = np.hypot(U, V)
+    rgb = hsv_to_rgb(np.stack([(theta / (2 * np.pi)) % 1.0,
+                               np.full_like(theta, 0.85),
+                               np.ones_like(theta)], axis=-1))
+    alpha = ((rad > 0.5) & (rad <= 1.0)).astype(float)   # a ring
+    return np.dstack([rgb, alpha])
+
+
+WHEEL = color_wheel()
+WHEEL_IN = 1.0           # wheel diameter, inches
+
+
 def render(rgb, title, n, rn):
     fig = plt.figure(figsize=(FIG_W, FIG_H), dpi=100)
     fig.patch.set_facecolor("#0b0d0c")
@@ -104,14 +121,35 @@ def render(rgb, title, n, rn):
     pan.axis("off")
     pan.set_xlim(0, 1)
     pan.set_ylim(0, 1)
-    pan.text(0.5, 0.76, EQUATION, color=TEXT, fontsize=17,
+    # hue key: which color is which angle arg f(z)
+    wx, wy = 0.25, PANEL_H - WHEEL_IN - 0.25                 # inches
+    key = fig.add_axes([wx / FIG_W, wy / FIG_H,
+                        WHEEL_IN / FIG_W, WHEEL_IN / FIG_H])
+    key.imshow(WHEEL, extent=[-1, 1, -1, 1])
+    key.set_xlim(-1.9, 1.9)
+    key.set_ylim(-1.5, 1.5)
+    key.axis("off")
+    for ang, lab, ha, va in [(0, "0", "left", "center"),
+                             (90, r"$\pi/2$", "center", "bottom"),
+                             (180, r"$\pi$", "right", "center"),
+                             (270, r"$3\pi/2$", "center", "top")]:
+        c, s_ = np.cos(np.radians(ang)), np.sin(np.radians(ang))
+        key.text(1.08 * c, 1.08 * s_, lab, color=DIM, fontsize=8,
+                 ha=ha, va=va)
+    key.text(0, 0, r"$\theta$", color=DIM, fontsize=9,
              ha="center", va="center")
-    pan.text(0.5, 0.47, FIXED, color=DIM, fontsize=11,
+    fig.text((wx + WHEEL_IN / 2) / FIG_W, (wy - 0.1) / FIG_H,
+             r"hue = $\theta$ = arg f(z)", color=DIM, fontsize=8,
+             ha="center", va="top")
+
+    pan.text(0.58, 0.76, EQUATION, color=TEXT, fontsize=17,
+             ha="center", va="center")
+    pan.text(0.58, 0.47, FIXED, color=DIM, fontsize=11,
              ha="center", va="center", family="monospace")
-    pan.text(0.5, 0.28, f"N = {n:2d} of {N}      r^N = {rn:.3f}",
+    pan.text(0.58, 0.28, f"N = {n:2d} of {N}      r^N = {rn:.3f}",
              color=TEXT, fontsize=11, ha="center", va="center",
              family="monospace")
-    pan.text(0.5, 0.11,
+    pan.text(0.58, 0.11,
              f"newest zeros: {cfmt(rn * a)}, {cfmt(-rn * np.conj(a))}"
              f"    double pole: {cfmt(rn * p)}",
              color=DIM, fontsize=9, ha="center", va="center",
